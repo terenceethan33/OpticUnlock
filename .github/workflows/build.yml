@@ -16,13 +16,16 @@ jobs:
       - name: Cache Theos
         uses: actions/cache@v4
         with:
-          path: /opt/theos
+          path: ${{ runner.temp }}/theos
           key: theos-rootless-${{ runner.os }}
 
       - name: Install Theos if missing
         run: |
-          if [ ! -d /opt/theos/bin ]; then
-            git clone --recursive https://github.com/theos/theos.git /opt/theos
+          set -euo pipefail
+          THEOS_DIR="${RUNNER_TEMP}/theos"
+          if [ ! -d "$THEOS_DIR/bin" ]; then
+            rm -rf "$THEOS_DIR"
+            git clone --recursive https://github.com/theos/theos.git "$THEOS_DIR"
           fi
 
       - name: Install ldid
@@ -33,7 +36,7 @@ jobs:
 
       - name: Build rootless deb
         env:
-          THEOS: /opt/theos
+          THEOS: ${{ runner.temp }}/theos
           THEOS_PACKAGE_SCHEME: rootless
         run: |
           set -euo pipefail

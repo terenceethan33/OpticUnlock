@@ -12,4 +12,4 @@ OpticUnlockPrefs_PRIVATE_FRAMEWORKS = Preferences
 OpticUnlockPrefs_INSTALL_PATH = /Library/PreferenceBundles
 OpticUnlockPrefs_BUNDLE_INSTALL_PATH = /Library/PreferenceBundles
 
-include $(THEOS_MAKE_BUNDLE).mk
+include $(THEOS_MAKE_PATH)/bundle.mk

@@ -1,26 +1,45 @@
-name: Build and Publish OpticUnlock
+name: OpticUnlock Build
 
 on:
   push:
-    branches: [ main ]
-    tags: [ "v*", "[0-9]*" ]
+    branches:
+      - main
+    tags:
+      - "v*"
+      - "[0-9]*"
+  release:
+    types:
+      - published
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build:
     runs-on: xcode-27
     steps:
-      - name: Checkout OpticUnlock
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Theos
+      - name: Cache Theos
+        uses: actions/cache@v4
+        with:
+          path: ~/theos
+          key: theos-rootless-${{ hashFiles('Makefile', 'Prefs/Makefile') }}
+
+      - name: Install Theos if missing
         run: |
-          git clone --recursive https://github.com/theos/theos.git $HOME/theos
-          echo "THEOS=$HOME/theos" >> $GITHUB_ENV
+          set -euo pipefail
+          if [ ! -d "$HOME/theos/makefiles" ]; then
+            git clone --depth 1 --recursive https://github.com/theos/theos.git "$HOME/theos"
+          fi
+          echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
 
       - name: Build rootless deb
         run: |
-          make package THEOS_PACKAGE_SCHEME=rootless FINALPACKAGE=1
+          set -euo pipefail
+          make -j2 package THEOS_PACKAGE_SCHEME=rootless FINALPACKAGE=1 | tail -n 40
           ls -la packages/
 
       - name: Upload deb artifact
@@ -29,21 +48,34 @@ jobs:
           name: opticunlock-deb
           path: packages/*.deb
 
-      - name: Publish to APT repo on tag/release
-        if: startsWith(github.ref, 'refs/tags/')
+  publish:
+    needs: build
+    if: github.event_name == 'release' || startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download deb artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: opticunlock-deb
+          path: packages
+
+      - name: Publish to main APT repo
         env:
           REPO_TOKEN: ${{ secrets.REPO_TOKEN }}
         run: |
-          DEB_PATH=$(ls packages/*.deb | head -n 1)
-          mkdir -p repo-publish/pool
-          cp "$DEB_PATH" repo-publish/pool/
-          git clone https://x-access-token:${REPO_TOKEN}@github.com/terenceethan33/terenceethan33.github.io.git apt-repo
-          cp -r repo-publish/pool/* apt-repo/pool/
-          cd apt-repo
-          dpkg-scanpackages --multiversion pool /dev/null > Packages
-          gzip -k -f Packages
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add pool Packages Packages.gz
-          git commit -m "Publish OpticUnlock ${GITHUB_REF_NAME}" || true
-          git push origin main
+          set -euo pipefail
+          DEB=$(ls packages/*.deb | head -n 1)
+          rm -rf apt-repo
+          git clone --depth 1 "https://x-access-token:${REPO_TOKEN}@github.com/terenceethan33/terenceethan33.github.io.git" apt-repo
+          mkdir -p apt-repo/debs
+          cp "$DEB" apt-repo/debs/
+          (
+            cd apt-repo
+            dpkg-scanpackages --multiversion debs /dev/null > Packages
+            gzip -k -f Packages
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add debs Packages Packages.gz
+            git diff --cached --quiet || git commit -m "Publish OpticUnlock ${GITHUB_REF_NAME}"
+            git push origin HEAD
+          )

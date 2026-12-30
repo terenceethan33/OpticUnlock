@@ -1,0 +1,9 @@
+Package: com.terenceethan33.opticunlock
+Name: OpticUnlock
+Version: 1.0
+Architecture: iphoneos-arm64
+Description: OpticUnlock
+Maintainer: Terence
+Author: Terence
+Section: Tweaks
+Depends: mobilesubstrate (>= 0.9.5000), firmware (>= 15.0)

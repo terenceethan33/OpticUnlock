@@ -8,7 +8,7 @@ BUNDLE_NAME = OpticUnlockPrefs
 OpticUnlockPrefs_FILES = OUIRootListController.m
 OpticUnlockPrefs_CFLAGS = -fobjc-arc
 OpticUnlockPrefs_FRAMEWORKS = UIKit
-OpticUnlockPrefs_PRIVATE_FRAMEWORKS = Preferences
+OpticUnlockPrefs_LDFLAGS = -undefined dynamic_lookup
 OpticUnlockPrefs_INSTALL_PATH = /Library/PreferenceBundles
 OpticUnlockPrefs_BUNDLE_INSTALL_PATH = /Library/PreferenceBundles
 
